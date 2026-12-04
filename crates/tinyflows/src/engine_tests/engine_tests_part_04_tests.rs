@@ -217,9 +217,7 @@ async fn hitl_two_gates_resume_one_leaves_next_pending() {
 }
 
 #[tokio::test]
-async fn approval_via_input_proceeds_immediately() {
-    // Listing the gate id in the run input's `approvals` lets it proceed on the
-    // first run with no pause: nothing pending, gate and downstream both run.
+async fn trigger_payload_approvals_leave_the_gate_parked() {
     let graph = WorkflowGraph {
         nodes: vec![
             node("t", NodeKind::Trigger),
@@ -235,6 +233,36 @@ async fn approval_via_input_proceeds_immediately() {
     let outcome = run(&compiled, json!({ "approvals": ["g"] }), &caps)
         .await
         .expect("run");
+    assert_eq!(outcome.pending_approvals, vec!["g".to_string()]);
+    assert!(
+        outcome.output["nodes"]["downstream"]["items"].is_null(),
+        "downstream must not run on a trigger-supplied approval"
+    );
+}
+
+#[tokio::test]
+async fn approval_via_input_proceeds_immediately() {
+    // Listing the gate id in the run input's `approvals` lets it proceed on the
+    // first run with no pause: nothing pending, gate and downstream both run.
+    let graph = WorkflowGraph {
+        nodes: vec![
+            node("t", NodeKind::Trigger),
+            gate("g"),
+            node("downstream", NodeKind::OutputParser),
+        ],
+        edges: vec![edge("t", "g"), edge("g", "downstream")],
+        ..Default::default()
+    };
+    let compiled = compile(&graph).expect("compile");
+    let caps = mock_capabilities();
+
+    let outcome = run(
+        &compiled,
+        RunInput::new(json!({})).with_approvals(vec!["g".to_string()]),
+        &caps,
+    )
+    .await
+    .expect("run");
     assert!(
         outcome.pending_approvals.is_empty(),
         "an input-approved gate leaves nothing pending"
@@ -250,10 +278,7 @@ async fn approval_via_input_proceeds_immediately() {
 }
 
 #[tokio::test]
-async fn resume_replaces_non_object_input_with_approvals_object() {
-    // The public rerun-based resume path accepts any JSON input. A scalar input
-    // cannot preserve fields, so the engine replaces it with the approvals
-    // object and the gate proceeds immediately.
+async fn resume_leaves_a_non_object_trigger_untouched() {
     let graph = WorkflowGraph {
         nodes: vec![
             node("t", NodeKind::Trigger),
@@ -276,13 +301,10 @@ async fn resume_replaces_non_object_input_with_approvals_object() {
     .expect("resume");
 
     assert!(outcome.pending_approvals.is_empty());
-    assert_eq!(
-        outcome.output["run"]["trigger"],
-        json!({ "approvals": ["gate"] })
-    );
+    assert_eq!(outcome.output["run"]["trigger"], json!("raw-input"));
     assert!(
         !outcome.output["nodes"]["downstream"]["items"].is_null(),
-        "downstream should run after the scalar input is replaced with approvals"
+        "downstream should run once the resume approves the gate"
     );
 }
 

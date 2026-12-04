@@ -22,10 +22,10 @@
     
     // Human-in-the-loop approval gate. A node whose config sets
     // `requires_approval: true` must not execute until its id is
-    // listed in the run input's `approvals` array (readable at
-    // `state["run"]["trigger"]["approvals"]`). Until then it pauses
-    // the run via a graph interrupt, so its downstream never
-    // runs and the run reports the pending node.
+    // listed in the run's explicit approvals (`state["run"]["approvals"]`,
+    // from `RunInput::approvals`). Until then it pauses the run via a
+    // graph interrupt, so its downstream never runs and the run reports
+    // the pending node.
     let requires_approval = node
         .config
         .get("requires_approval")
@@ -81,23 +81,11 @@
                 node.id
             )));
         }
-        let approved = state.get("run").is_some_and(|run| {
-            // Two places, because approvals reach a run two
-            // ways: inside an object trigger payload (the
-            // original spelling, kept working) and through
-            // `RunInput::with_approvals`, which is the only one
-            // available when the trigger is not an object.
-            let listed = |approvals: Option<&Value>| {
-                approvals.and_then(Value::as_array).is_some_and(|ids| {
-                    ids.iter().filter_map(Value::as_str).any(|id| id == node.id)
-                })
-            };
-            listed(run.get("approvals"))
-                || listed(
-                    run.get("trigger")
-                        .and_then(|trigger| trigger.get("approvals")),
-                )
-        });
+        let approved = state
+            .get("run")
+            .and_then(|run| run.get("approvals"))
+            .and_then(Value::as_array)
+            .is_some_and(|ids| ids.iter().filter_map(Value::as_str).any(|id| id == node.id));
         // `approved_by_resume` is set when a checkpointed resume
         // delivered an approval (bare `true`, or this gate listed in
         // the structured `approved` array) to this interrupted gate.
