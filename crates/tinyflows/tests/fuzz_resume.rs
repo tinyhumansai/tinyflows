@@ -21,11 +21,10 @@
 //! The two paths cannot be compared byte-for-byte, and the reason is worth
 //! stating so nobody later "fixes" this by weakening it further. Approval has
 //! to reach the run through *some* channel, and the two channels are not
-//! interchangeable: pre-approval rides in on the trigger payload, which every
-//! node's items then carry, while a resume delivers approval out of band. So
-//! the pre-approved run's items legitimately contain an `approvals` key the
-//! resumed run's do not, and its slots carry different `_activation_step`
-//! stamps because suspending genuinely costs a super-step.
+//! interchangeable: pre-approval rides in on the run input's explicit
+//! approvals, while a resume delivers approval to the interrupted gate. So the
+//! two runs' slots carry different `_activation_step` stamps because
+//! suspending genuinely costs a super-step.
 //!
 //! Comparison is therefore over what the *workflow* computed rather than how
 //! the engine got there: which nodes ran, and how many items each produced.
@@ -52,7 +51,7 @@ use support::graphgen::{Shape, arb_gated_shape, graph_of};
 use tinyflows::caps::mock::mock_capabilities;
 use tinyflows::compiler::compile;
 use tinyflows::engine::{
-    InMemoryCheckpointer, resume_with_checkpointer, run, run_with_checkpointer,
+    InMemoryCheckpointer, RunInput, resume_with_checkpointer, run, run_with_checkpointer,
 };
 
 /// How long any single run may take before it is called a hang.
@@ -108,7 +107,11 @@ fn run_both_ways(shape: &Shape) -> Option<(Value, Value)> {
         // Path A: every gate approved up front, so the run never suspends.
         let straight = tokio::time::timeout(
             GUARD,
-            run(&compiled, json!({ "approvals": gates.clone() }), &caps),
+            run(
+                &compiled,
+                RunInput::new(json!({})).with_approvals(gates.clone()),
+                &caps,
+            ),
         )
         .await
         .expect("pre-approved run hung")
