@@ -202,6 +202,11 @@ pub enum ManifestCandidate {
         /// Graph node id.
         node_id: String,
     },
+    /// Sub-workflow whose child cannot be listed from the graph.
+    SubWorkflow {
+        /// Graph node id.
+        node_id: String,
+    },
 }
 
 /// Host security-policy classification for a manifest candidate.
@@ -222,7 +227,8 @@ pub const APPROVAL_MANIFEST_HOST_INTERFACE: &str = "ai.tinyhumans.tinyflows.Appr
 pub const CLASSIFY_MANIFEST_CANDIDATES: &str = "ClassifyManifestCandidates";
 
 /// The host callback receives candidates in graph order and returns one
-/// classification slot per candidate (`null` for dynamic and agent rows).
+/// classification slot per candidate (`null` for dynamic, agent and
+/// sub-workflow rows).
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct ClassifyManifestCandidatesRequest {
     /// Candidates in graph order.

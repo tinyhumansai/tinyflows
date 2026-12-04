@@ -116,6 +116,9 @@ fn authoring_catalog_types_round_trip_and_match_literal_wire_shapes() {
         ManifestCandidate::Agent {
             node_id: "agent".into(),
         },
+        ManifestCandidate::SubWorkflow {
+            node_id: "nested".into(),
+        },
     ];
     for candidate in candidates {
         wire_round_trip(candidate);
