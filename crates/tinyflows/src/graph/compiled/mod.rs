@@ -294,7 +294,6 @@ fn interrupted_nodes<State>(checkpoint: &Checkpoint<State>, pending: &[Activatio
 impl<State, Update> CompiledGraph<State, Update> {
     /// Internal constructor used by the builder.
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn from_parts(
         graph_id: GraphId,
         name: Option<String>,
