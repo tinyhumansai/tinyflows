@@ -87,7 +87,9 @@ impl ApprovalClassifier {
             .candidates
             .iter()
             .map(|candidate| match candidate {
-                ManifestCandidate::DynamicTool { .. } | ManifestCandidate::Agent { .. } => None,
+                ManifestCandidate::DynamicTool { .. }
+                | ManifestCandidate::Agent { .. }
+                | ManifestCandidate::SubWorkflow { .. } => None,
                 _ => Some(ManifestClass {
                     name: "Write".into(),
                     blocked: false,

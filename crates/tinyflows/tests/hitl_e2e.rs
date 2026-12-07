@@ -2,7 +2,7 @@
 //! End-to-end tests for the human-in-the-loop (HITL) approval gating path.
 //!
 //! A node whose config carries `requires_approval: true` pauses the run until
-//! either its id appears in the run input's `approvals` array (the [`run`] path)
+//! either its id appears in the run input's explicit approvals (the [`run`] path)
 //! or a resume delivers approval to the interrupted gate (the [`run_resumable`] /
 //! [`ResumableRun::resume`] path). These tests drive both, plus a two-gate
 //! sequential flow that is approved one gate at a time.
@@ -13,7 +13,7 @@
 use serde_json::{Value, json};
 use tinyflows::caps::mock::mock_capabilities;
 use tinyflows::compiler::compile;
-use tinyflows::engine::{run, run_resumable};
+use tinyflows::engine::{RunInput, resume, run, run_resumable};
 use tinyflows::model::{Edge, Node, NodeKind, TriggerKind, WorkflowGraph};
 
 /// Builds a node with the given id, kind, and config.
@@ -174,8 +174,8 @@ async fn two_gate_sequential_flow_resumes_one_at_a_time() {
     );
 }
 
-/// The `run` path: an input that already carries `{"approvals":[gate]}` clears the
-/// gate up front, so the run completes in one shot and the downstream node runs.
+/// The `run` path: an input whose explicit approvals name the gate clears it up
+/// front, so the run completes in one shot and the downstream node runs.
 #[tokio::test]
 async fn run_with_preapproved_input_completes_immediately() {
     let graph = WorkflowGraph {
@@ -191,9 +191,13 @@ async fn run_with_preapproved_input_completes_immediately() {
     let compiled = compile(&graph).expect("compile");
     let caps = mock_capabilities();
 
-    let outcome = run(&compiled, json!({ "approvals": ["approve"] }), &caps)
-        .await
-        .expect("run");
+    let outcome = run(
+        &compiled,
+        RunInput::new(json!({})).with_approvals(vec!["approve".to_string()]),
+        &caps,
+    )
+    .await
+    .expect("run");
 
     assert!(
         outcome.pending_approvals.is_empty(),
@@ -370,6 +374,65 @@ async fn a_child_paused_at_a_gate_pauses_the_parent_and_resumes() {
         !done.output["nodes"]["after"]["items"].is_null(),
         "the parent continues past the sub-workflow once the child's gate clears"
     );
+}
+
+fn gated_child_parent() -> WorkflowGraph {
+    let child = json!({
+        "name": "gated_child",
+        "nodes": [
+            { "id": "ct", "kind": "trigger", "type_version": 1, "name": "ct", "config": null },
+            { "id": "cgate", "kind": "output_parser", "type_version": 1, "name": "cgate",
+              "config": { "requires_approval": true } },
+            { "id": "cdone", "kind": "output_parser", "type_version": 1, "name": "cdone",
+              "config": null }
+        ],
+        "edges": [
+            { "from_node": "ct", "from_port": "main", "to_node": "cgate", "to_port": "main" },
+            { "from_node": "cgate", "from_port": "main", "to_node": "cdone", "to_port": "main" }
+        ]
+    });
+    WorkflowGraph {
+        name: "parent_of_gated_child".to_string(),
+        nodes: vec![
+            node("t", NodeKind::Trigger, Value::Null),
+            node("sw", NodeKind::SubWorkflow, json!({ "workflow": child })),
+            node("after", NodeKind::OutputParser, Value::Null),
+        ],
+        edges: vec![edge("t", "sw"), edge("sw", "after")],
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn trigger_payload_approvals_do_not_open_a_child_gate() {
+    let compiled = compile(&gated_child_parent()).expect("compile");
+    let caps = mock_capabilities();
+
+    let outcome = run(&compiled, json!({ "approvals": ["sw::cgate"] }), &caps)
+        .await
+        .expect("run");
+    assert_eq!(
+        outcome.pending_approvals,
+        vec!["sw::cgate".to_string()],
+        "a trigger-supplied approval must leave the child gate parked"
+    );
+    assert!(outcome.output["nodes"]["after"].is_null());
+}
+
+#[tokio::test]
+async fn rerun_resume_forwards_explicit_approvals_to_a_child_gate() {
+    let compiled = compile(&gated_child_parent()).expect("compile");
+    let caps = mock_capabilities();
+
+    let done = resume(&compiled, json!({}), vec!["sw::cgate".to_string()], &caps)
+        .await
+        .expect("resume");
+    assert!(
+        done.pending_approvals.is_empty(),
+        "the explicit approval reaches the child gate, got {:?}",
+        done.pending_approvals
+    );
+    assert!(!done.output["nodes"]["after"]["items"].is_null());
 }
 
 /// A `per_item` sub-workflow fan-out where several children pause reports

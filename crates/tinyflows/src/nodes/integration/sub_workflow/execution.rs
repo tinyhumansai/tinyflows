@@ -300,9 +300,9 @@ async fn run_child(
     // Resume works the way `engine::resume` already works everywhere else: by
     // re-executing with the merged approval set rather than replaying a
     // checkpoint. The approvals accumulate in the parent's
-    // `run.trigger.approvals`; on the re-run this node reads back the ones
-    // addressed to it, strips the namespace, and seeds them into the child's
-    // trigger — so the child gets past the gate that stopped it. Nothing needs
+    // `run.approvals`; on the re-run this node reads back the ones
+    // addressed to it, strips the namespace, and hands them to the child as
+    // its approvals — so the child gets past the gate that stopped it. Nothing needs
     // to share a checkpointer, and the child is deterministic, so re-running it
     // reaches the same place.
     if !outcome.pending_approvals.is_empty() {

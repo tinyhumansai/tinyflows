@@ -37,7 +37,7 @@
 //!    merged run input, so it is the *only* channel there. A rejection in the
 //!    engine's `{"rejected": [<node id>]}` shape wins over everything, matching
 //!    how a `requires_approval` gate treats a denial.
-//! 2. **The run's approvals list** (`run.trigger.approvals`) — the
+//! 2. **The run's approvals list** (`run.approvals`) — the
 //!    re-execute resume path, and how `engine::resume` has always delivered an
 //!    approval. Listing this node's id there approves it.
 //! 3. **The host's `ApprovalProvider`** — asked once per activation, under

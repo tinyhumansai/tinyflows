@@ -126,7 +126,7 @@ fn wire_candidate(
 ) -> catalog::ManifestCandidate {
     use tinyflows_catalog::approval_manifest::ManifestCandidate as Candidate;
     match candidate {
-        Candidate::Http { node_id, url } => catalog::ManifestCandidate::Http {
+        Candidate::Http { node_id, url, .. } => catalog::ManifestCandidate::Http {
             node_id: node_id.clone(),
             url: url.clone(),
         },
@@ -150,6 +150,9 @@ fn wire_candidate(
             slug: slug.clone(),
         },
         Candidate::Agent { node_id } => catalog::ManifestCandidate::Agent {
+            node_id: node_id.clone(),
+        },
+        Candidate::SubWorkflow { node_id } => catalog::ManifestCandidate::SubWorkflow {
             node_id: node_id.clone(),
         },
     }

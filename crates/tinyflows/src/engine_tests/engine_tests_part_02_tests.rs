@@ -132,9 +132,13 @@ async fn approved_gate_completes() {
     let compiled = compile(&graph).expect("compile");
     let caps = mock_capabilities();
 
-    let outcome = run(&compiled, json!({ "approvals": ["gate"] }), &caps)
-        .await
-        .expect("run");
+    let outcome = run(
+        &compiled,
+        RunInput::new(json!({})).with_approvals(vec!["gate".to_string()]),
+        &caps,
+    )
+    .await
+    .expect("run");
     assert!(
         outcome.pending_approvals.is_empty(),
         "no approvals should be pending once the gate is approved"
@@ -294,7 +298,7 @@ async fn resume_unions_new_approval_with_existing() {
 
     let done = resume(
         &compiled,
-        json!({ "approvals": ["other"] }),
+        RunInput::new(json!({})).with_approvals(vec!["other".to_string()]),
         vec!["gate".to_string()],
         &caps,
     )

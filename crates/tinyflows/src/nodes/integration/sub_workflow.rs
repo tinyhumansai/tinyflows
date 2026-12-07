@@ -102,9 +102,10 @@ fn namespaced_gate(node_id: &str, gate: &str) -> String {
 /// The child-gate ids approved for `node_id`, taken from the parent run's
 /// accumulated approvals with the namespace stripped.
 ///
-/// This is how an approval crosses the boundary. `engine::resume` unions newly
-/// approved ids into `run.trigger.approvals`, so on the re-run this node finds
-/// the ones addressed to it and hands them to the child as *its* approvals.
+/// This is how an approval crosses the boundary. `engine::resume` merges newly
+/// approved ids into the run's explicit approvals (`run.approvals`), so on the
+/// re-run this node finds the ones addressed to it and hands them to the child
+/// as *its* approvals.
 /// Ids belonging to the parent or to a different `sub_workflow` node are left
 /// alone.
 fn approvals_for_child(ctx: &NodeContext<'_>) -> Vec<String> {
@@ -125,17 +126,12 @@ fn approvals_for_child(ctx: &NodeContext<'_>) -> Vec<String> {
     // approvals differently.
     //
     // `engine::resume` re-executes the workflow with the approvals merged into
-    // the run input, so they arrive in `run.trigger.approvals`. The checkpointed
+    // the run input, so they arrive in `run.approvals`. The checkpointed
     // path replays from the checkpoint instead and hands the resume value
     // straight to the node that interrupted — this node — so they arrive in
     // `ctx.resume`. Reading only one of the two makes cross-boundary approval
     // work on one path and silently hang on the other.
-    let mut approved: Vec<String> = ctx
-        .run
-        .get("trigger")
-        .and_then(|trigger| trigger.get("approvals"))
-        .map(strip)
-        .unwrap_or_default();
+    let mut approved: Vec<String> = ctx.run.get("approvals").map(strip).unwrap_or_default();
     if let Some(resume) = ctx.resume.as_ref().and_then(|value| value.get("approved")) {
         approved.extend(strip(resume));
     }

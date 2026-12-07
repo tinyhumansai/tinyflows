@@ -138,14 +138,10 @@ pub struct RunInput {
     /// Caller-supplied values for the workflow's declared inputs, by name.
     /// Validated by [`crate::model::resolve_inputs`] before the run starts.
     pub inputs: Map<String, Value>,
-    /// Gate ids pre-approved for this run.
+    /// Gate ids pre-approved for this run, seeded as `run.approvals`.
     ///
-    /// An explicit channel, separate from the trigger payload. Approvals can
-    /// also be written as `trigger.approvals` when the trigger happens to be an
-    /// object, and that remains supported — but a run whose trigger is an array
-    /// or a scalar (a `sub_workflow` child is seeded with its input *items*, an
-    /// array) has nowhere to put them, so smuggling approvals through the
-    /// payload cannot work in general.
+    /// The only channel a gate reads: an `approvals` key inside the trigger
+    /// payload is plain data and approves nothing.
     pub approvals: Vec<String>,
     /// A durable, **host-generated** identity for this run, seeded into the run
     /// state as `run.id`.

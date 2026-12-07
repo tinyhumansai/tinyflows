@@ -286,7 +286,7 @@ pub(super) async fn build_and_run(
 /// a run that paused with `RunOutcome::pending_approvals`
 /// is continued by supplying the approvals. It re-executes the workflow with the
 /// merged approval set (deterministic; checkpointed super-step replay is a future
-/// optimization). Prior approvals in `input["approvals"]` are preserved and unioned.
+/// optimization). Prior approvals in [`RunInput::approvals`] are preserved and unioned.
 ///
 /// # Errors
 /// Same as [`run`]: returns an [`EngineError`] if lowering, compilation, or
@@ -305,83 +305,17 @@ pub async fn resume(
     .await
 }
 
-/// Unions `newly_approved` into the run input's `trigger["approvals"]`, leaving
-/// the declared-input values and the run's host id untouched.
-///
-/// Reads defensively: a missing or non-array `approvals` yields an empty
-/// starting set, and a non-object trigger (which carries no fields to preserve)
-/// is replaced by a fresh object holding just the merged approvals. Declared
-/// inputs ride along unchanged — a resume re-runs the *same* parameterized
-/// workflow, so dropping them would silently change what it does.
-///
-/// The returned [`RunInput::approvals`] carries **only** what a host explicitly
-/// authorised — never an id read out of the trigger payload. See the body for
-/// why the two sets are kept apart.
+/// Unions `newly_approved` into the run input's explicit
+/// [`RunInput::approvals`], leaving the trigger payload, the declared-input
+/// values and the run's host id untouched.
 pub(super) fn merge_approvals(input: impl Into<RunInput>, newly_approved: Vec<String>) -> RunInput {
-    let RunInput {
-        mut trigger,
-        inputs,
-        approvals: prior,
-        run_id,
-    } = input.into();
-
-    // Approval **provenance** is preserved rather than flattened, and the two
-    // sets are deliberately not the same list.
-    //
-    // `explicit` is what a host actually authorised: the ids passed to
-    // `engine::resume`, plus any carried on `RunInput::approvals`. It never
-    // includes anything read out of the trigger, because the trigger is the
-    // payload a caller submitted — on a webhook, attacker-supplied. Flattening
-    // the two meant a caller-written `trigger.approvals` entry was promoted
-    // into the trusted list by the first resume, so a self-approval that the
-    // initial run correctly refused went through on the next one.
-    //
-    // `trigger.approvals` still receives the union, unchanged, because the
-    // `requires_approval` gate in `engine::build::activation` reads exactly
-    // that key and callers are documented as being able to write approvals
-    // there directly. Narrowing *that* is a separate change to a shared,
-    // documented channel; this only stops trigger-origin ids laundering
-    // themselves into the explicit one.
-    let mut explicit: Vec<String> = Vec::new();
-    for id in newly_approved.into_iter().chain(prior) {
-        if !explicit.contains(&id) {
-            explicit.push(id);
+    let mut input = input.into();
+    let mut approvals: Vec<String> = Vec::new();
+    for id in newly_approved.into_iter().chain(input.approvals) {
+        if !approvals.contains(&id) {
+            approvals.push(id);
         }
     }
-
-    // The union written back to the trigger: whatever the caller already had
-    // there, plus everything explicitly authorised.
-    let mut union: Vec<String> = trigger
-        .get("approvals")
-        .and_then(Value::as_array)
-        .map(|existing| {
-            existing
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-    for id in &explicit {
-        if !union.contains(id) {
-            union.push(id.clone());
-        }
-    }
-
-    if let Value::Object(map) = &mut trigger {
-        map.insert("approvals".to_string(), json!(union));
-    } else {
-        trigger = json!({ "approvals": union });
-    }
-
-    RunInput {
-        trigger,
-        inputs,
-        approvals: explicit,
-        // Carried through untouched. A resume is the SAME run continuing, so
-        // dropping its id here would re-key everything derived from it — a
-        // paused human review would open a second card instead of resolving
-        // the one already in front of somebody.
-        run_id,
-    }
+    input.approvals = approvals;
+    input
 }

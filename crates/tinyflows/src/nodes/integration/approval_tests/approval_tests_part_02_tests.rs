@@ -324,14 +324,9 @@ async fn two_runs_of_one_graph_get_distinct_reviews() {
     );
 }
 
-/// THE self-approval bypass: a caller must not be able to approve their own
-/// review by putting the node's id in the trigger payload they submit.
-///
-/// `engine::resume` writes the merged approvals into `run.trigger.approvals`
-/// as well as the explicit channel, so it was tempting to read both. But the
-/// trigger is whatever a caller handed to `engine::run` — on a webhook, that is
-/// attacker-supplied — and a review its own subject can approve is not a
-/// review. Only the explicit `RunInput::approvals` channel counts.
+/// A caller cannot approve their own review by putting the node's id in the
+/// trigger payload they submit. Only the explicit `RunInput::approvals` channel
+/// counts.
 #[tokio::test]
 async fn approvals_in_the_trigger_payload_cannot_self_approve_a_review() {
     let graph = wf_raw(json!({ "title": "Publish this?", "request_id": "review-1" }));
@@ -388,14 +383,8 @@ async fn the_explicit_approvals_channel_still_settles_a_review() {
     assert!(outcome.pending_approvals.is_empty());
 }
 
-/// The self-approval bypass must not survive a **resume** either.
-///
-/// `merge_approvals` writes the merged list back into `run.trigger.approvals`
-/// for the pre-existing `requires_approval` gate, and it used to seed its
-/// starting set from that same key — which laundered a caller-written id into
-/// the explicit channel on the first resume. So a payload the initial run
-/// correctly refused was honoured on the next one. Provenance is kept separate
-/// now: only ids a host actually authorised reach `run.approvals`.
+/// A trigger-supplied approval stays inert across a **resume** too: only ids a
+/// host actually authorised reach `run.approvals`.
 #[tokio::test]
 async fn a_trigger_supplied_approval_is_not_laundered_by_a_resume() {
     use crate::engine::resume;
