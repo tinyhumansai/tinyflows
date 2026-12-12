@@ -2074,7 +2074,7 @@ dependencies = [
 
 [[package]]
 name = "tinyflows"
-version = "0.9.6"
+version = "0.9.7"
 dependencies = [
  "async-trait",
  "base64",
