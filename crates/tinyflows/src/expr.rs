@@ -390,6 +390,7 @@ fn run_jq(program: &str, scope: &Value) -> Value {
                     | "capture_of_match"
                     | "test"
                     | "scan"
+                    | "scan_"
                     | "match"
                     | "capture"
                     | "splits"

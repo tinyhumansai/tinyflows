@@ -24,13 +24,39 @@ pub struct ToolCallNode;
 
 /// Resolves `slug`/`args`/`connection_ref` from an already-resolved `cfg` and
 /// invokes the tool, returning the raw provider result.
-async fn invoke(ctx: &NodeContext<'_>, cfg: &Value) -> Result<Value> {
+async fn invoke(
+    ctx: &NodeContext<'_>,
+    cfg: &Value,
+    item_index: Option<usize>,
+    execution_mode: &str,
+) -> Result<Value> {
     let slug = cfg.get("slug").and_then(Value::as_str).ok_or_else(|| {
         EngineError::Capability("tool_call node: missing `slug` in config".to_string())
     })?;
     let args = cfg.get("args").cloned().unwrap_or(Value::Null);
     let conn = cfg.get("connection_ref").and_then(Value::as_str);
-    ctx.caps.tools.invoke(slug, args, conn).await
+    let context = crate::caps::ToolInvocationContext {
+        node_id: ctx.node.id.clone(),
+        run_id: ctx
+            .run
+            .get("id")
+            .or_else(|| ctx.run.get("run_id"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        item_index,
+        input_len: ctx.input.len(),
+        depth: ctx
+            .run
+            .get("sub_workflow_depth")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as u32,
+        execution_mode: execution_mode.to_owned(),
+    };
+    ctx.caps
+        .tools
+        .invoke_with_context(slug, args, conn, Some(&context))
+        .await
 }
 
 #[async_trait]
@@ -57,7 +83,7 @@ impl NodeExecutor for ToolCallNode {
                         ctx,
                         ctx.input[index].json.clone(),
                     );
-                    let result = invoke(ctx, &cfg).await?;
+                    let result = invoke(ctx, &cfg, Some(index), "per_item").await?;
                     Ok((Item::new(envelope::wrap(result)), diags))
                 },
             )
@@ -66,7 +92,7 @@ impl NodeExecutor for ToolCallNode {
         } else {
             // Single invocation against the first-item scope (or empty input).
             let (cfg, diagnostics) = crate::nodes::resolve_config_traced(&ctx);
-            let result = invoke(&ctx, &cfg).await?;
+            let result = invoke(&ctx, &cfg, None, "once").await?;
             Ok(NodeOutput::main(vec![Item::new(envelope::wrap(result))])
                 .with_diagnostics(diagnostics))
         }

@@ -249,6 +249,25 @@ impl ToolInvoker for CapsHostPorts {
     async fn invoke(&self, slug: &str, args: Value, conn: Option<&str>) -> Result<Value> {
         self.call(members::TOOL_INVOKE, &(slug, args, conn)).await
     }
+
+    async fn invoke_with_context(
+        &self,
+        slug: &str,
+        args: Value,
+        conn: Option<&str>,
+        context: Option<&tinyflows::caps::ToolInvocationContext>,
+    ) -> Result<Value> {
+        let wire = context.map(|context| runs::ToolInvocationContext {
+            node_id: context.node_id.clone(),
+            run_id: context.run_id.clone(),
+            item_index: context.item_index,
+            input_len: context.input_len,
+            depth: context.depth,
+            execution_mode: context.execution_mode.clone(),
+        });
+        self.call(members::TOOL_INVOKE_WITH_CONTEXT, &(slug, args, conn, wire))
+            .await
+    }
 }
 
 #[async_trait]

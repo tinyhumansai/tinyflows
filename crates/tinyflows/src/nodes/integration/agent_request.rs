@@ -358,9 +358,12 @@ pub(crate) async fn resolve_context(
 /// bill it, trace it, or cap it.
 pub(crate) fn identity_of(ctx: &NodeContext<'_>, item_index: Option<usize>) -> AgentRunIdentity {
     AgentRunIdentity {
+        // The engine seeds `run.id`; accept the older `run_id` spelling for
+        // replay compatibility.
         run_id: ctx
             .run
-            .get("run_id")
+            .get("id")
+            .or_else(|| ctx.run.get("run_id"))
             .and_then(Value::as_str)
             .map(str::to_string),
         workflow_id: ctx
@@ -375,6 +378,12 @@ pub(crate) fn identity_of(ctx: &NodeContext<'_>, item_index: Option<usize>) -> A
             .and_then(Value::as_u64)
             .unwrap_or(0) as u32,
         item_index,
+        input_len: ctx.input.len(),
+        execution_mode: if item_index.is_some() {
+            "per_item".to_owned()
+        } else {
+            "once".to_owned()
+        },
     }
 }
 

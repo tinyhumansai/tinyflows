@@ -182,6 +182,12 @@ pub struct AgentRunIdentity {
     /// Input item index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_index: Option<usize>,
+    /// Original whole batch length seen by the agent node.
+    #[serde(default)]
+    pub input_len: usize,
+    /// Node batch execution mode (`once` or `per_item`).
+    #[serde(default)]
+    pub execution_mode: String,
 }
 
 /// Fully resolved request sent to the host agent runner.

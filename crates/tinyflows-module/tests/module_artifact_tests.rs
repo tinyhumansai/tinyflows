@@ -80,8 +80,8 @@ async fn compiled_module_serves_validation_without_linking_engine_into_client() 
     assert_eq!(tinyflows_bus::runs::CONTRACT_VERSION, 6);
     assert_eq!(tinyflows_bus::portability::CONTRACT_VERSION, 4);
     assert_eq!(tinyflows_bus::schedule::CONTRACT_VERSION, 8);
-    assert_eq!(tinyflows_bus::runs::CAPS_CONTRACT_VERSION, 2);
-    assert_eq!(tinyflows_bus::runs::CAPS_METHODS.len(), 20);
+    assert_eq!(tinyflows_bus::runs::CAPS_CONTRACT_VERSION, 3);
+    assert_eq!(tinyflows_bus::runs::CAPS_METHODS.len(), 21);
     let artifact = std::env::var_os("TINYFLOWS_MODULE_ARTIFACT")
         .expect("set TINYFLOWS_MODULE_ARTIFACT to the built cdylib");
     let broker = Broker::new();

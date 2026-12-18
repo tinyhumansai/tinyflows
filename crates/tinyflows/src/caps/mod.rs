@@ -141,6 +141,24 @@ pub trait MemoryProvider: Send + Sync {
     async fn forget(&self, scope: &str, key: &str) -> Result<()>;
 }
 
+/// Typed engine node/batch attribution forwarded with a `tool_call` call.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ToolInvocationContext {
+    /// Graph node id issuing the invocation.
+    pub node_id: String,
+    /// Enclosing workflow run id.
+    pub run_id: String,
+    /// Input item index under per-item execution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_index: Option<usize>,
+    /// Original whole batch length.
+    pub input_len: usize,
+    /// Nested sub-workflow depth.
+    pub depth: u32,
+    /// Node batch execution mode.
+    pub execution_mode: String,
+}
+
 /// Invokes a named integration tool (e.g. a curated Composio action).
 #[async_trait]
 pub trait ToolInvoker: Send + Sync {
@@ -150,6 +168,20 @@ pub trait ToolInvoker: Send + Sync {
     /// Composio connection id) that names the account the call acts as; the host
     /// resolves it to real secrets inside this implementation.
     async fn invoke(&self, slug: &str, args: Value, conn: Option<&str>) -> Result<Value>;
+
+    /// Invokes a tool with the engine's typed node/batch attribution.
+    ///
+    /// The default forwards to [`Self::invoke`](Self::invoke) so existing
+    /// invokers keep working; hosts that need trusted attribution override it.
+    async fn invoke_with_context(
+        &self,
+        slug: &str,
+        args: Value,
+        conn: Option<&str>,
+        _context: Option<&ToolInvocationContext>,
+    ) -> Result<Value> {
+        self.invoke(slug, args, conn).await
+    }
 }
 
 /// Performs an outbound HTTP request on behalf of an `http_request` node.

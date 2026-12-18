@@ -52,7 +52,7 @@ pub mod methods {
 /// Interface the host serves so the module can reach every host capability.
 pub const CAPS_INTERFACE: &str = "ai.tinyhumans.tinyflows.CapsHost";
 /// Version of the host-served capability callback contract.
-pub const CAPS_CONTRACT_VERSION: u32 = 2;
+pub const CAPS_CONTRACT_VERSION: u32 = 3;
 /// Maximum progress records accepted in one `AgentEvents` page.
 pub const MAX_AGENT_EVENTS_PAGE: usize = 256;
 /// Maximum progress records folded into one agent transcript.
@@ -62,6 +62,7 @@ pub const MAX_AGENT_TRANSCRIPT_EVENTS: usize = 10_000;
 pub const CAPS_METHODS: &[&str] = &[
     caps::LLM_COMPLETE,
     caps::TOOL_INVOKE,
+    caps::TOOL_INVOKE_WITH_CONTEXT,
     caps::HTTP_REQUEST,
     caps::CODE_RUN,
     caps::SHELL_RUN,
@@ -351,6 +352,8 @@ pub mod caps {
     pub const LLM_COMPLETE: &str = "LlmComplete";
     /// `ToolInvoker::invoke(slug, args, conn) -> Value`.
     pub const TOOL_INVOKE: &str = "ToolInvoke";
+    /// `ToolInvoker::invoke_with_context(slug, args, conn, context) -> Value`.
+    pub const TOOL_INVOKE_WITH_CONTEXT: &str = "ToolInvokeWithContext";
     /// `HttpClient::request(request, conn) -> Value`.
     pub const HTTP_REQUEST: &str = "HttpRequest";
     /// `CodeRunner::run(CodeRunRequest) -> Value`.
@@ -392,3 +395,21 @@ pub mod caps {
 #[cfg(test)]
 #[path = "runs_tests.rs"]
 mod tests;
+
+/// Typed engine batch attribution forwarded with a `tool_call` invocation.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ToolInvocationContext {
+    /// Graph node id issuing the invocation.
+    pub node_id: String,
+    /// Enclosing workflow run id.
+    pub run_id: String,
+    /// Input item index under `per_item`; `None` for `once`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_index: Option<usize>,
+    /// Original whole batch length seen by the node.
+    pub input_len: usize,
+    /// Nested `sub_workflow` depth (`0` at top level).
+    pub depth: u32,
+    /// Node batch execution mode: `once` or `per_item`.
+    pub execution_mode: String,
+}

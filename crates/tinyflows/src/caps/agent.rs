@@ -206,6 +206,12 @@ pub struct AgentRunIdentity {
     /// `None` for a single `once` turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item_index: Option<usize>,
+    /// Original whole batch length seen by the agent node.
+    #[serde(default)]
+    pub input_len: usize,
+    /// Node batch execution mode (`once` or `per_item`).
+    #[serde(default)]
+    pub execution_mode: String,
 }
 
 /// One `agent` node's run request: everything the harness needs, fully

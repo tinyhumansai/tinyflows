@@ -225,8 +225,8 @@ fn run_control_and_poll_contracts_match_literal_fixtures() {
             "SandboxRun"
         ]
     );
-    assert_eq!(CAPS_CONTRACT_VERSION, 2);
-    assert_eq!(CAPS_METHODS.len(), 20);
+    assert_eq!(CAPS_CONTRACT_VERSION, 3);
+    assert_eq!(CAPS_METHODS.len(), 21);
 }
 
 #[test]
